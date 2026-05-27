@@ -1,0 +1,181 @@
+<div class="dashboard">
+  <!-- Header -->
+  <header class="header">
+    <h1>🏪 Retail AI Dashboard</h1>
+    <div class="header-status">
+      <span [style.color]="systemHealth?.status === 'healthy' ? 'green' : 'red'"
+            class="status-indicator">
+        ● {{ systemHealth?.status === 'healthy' ? 'Online' : 'Offline' }}
+      </span>
+      <span class="last-update" *ngIf="lastUpdateTime">
+        Last update: {{ lastUpdateTime ? formatTime(lastUpdateTime) : 'No updates yet' }}
+      </span>
+      <button (click)="testPolling()" style="margin-left: 20px; padding: 8px 16px; background: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer;">
+        🔄 Test Polling
+      </button>
+    </div>
+  </header>
+
+  <!-- Error Banner -->
+  <div class="error-banner" *ngIf="errorMessage">
+    <span>⚠️ {{ errorMessage }}</span>
+  </div>
+
+  <div class="container">
+    <!-- Real-time Metrics Section -->
+    <section class="section realtime-section">
+      <h2>📊 Real-Time Metrics</h2>
+
+      <div class="metrics-grid" *ngIf="realtimeAnalytics">
+        <!-- Current People Count - Large Display -->
+        <div class="metric-card large primary">
+          <h3>Current Crowd</h3>
+          <div class="metric-value">{{ realtimeAnalytics.current_people_count }}</div>
+          <div class="metric-label">people detected</div>
+          <div class="congestion-indicator"
+               [style.backgroundColor]="getCongestionColor(realtimeAnalytics.congestion_level)">
+            {{ realtimeAnalytics.congestion_level }}
+          </div>
+        </div>
+
+        <!-- Average Count -->
+        <div class="metric-card">
+          <h3>Average (1h)</h3>
+          <div class="metric-value">{{ realtimeAnalytics.average_count | number: '1.0-0' }}</div>
+          <div class="metric-label">average people</div>
+        </div>
+
+        <!-- Max Count -->
+        <div class="metric-card">
+          <h3>Peak Count (1h)</h3>
+          <div class="metric-value">{{ realtimeAnalytics.max_count }}</div>
+          <div class="metric-label">maximum people</div>
+        </div>
+
+        <!-- Detections Count -->
+        <div class="metric-card">
+          <h3>Detections</h3>
+          <div class="metric-value">{{ realtimeAnalytics.detection_count }}</div>
+          <div class="metric-label">readings in 1 hour</div>
+        </div>
+
+        <!-- Avg Confidence -->
+        <div class="metric-card">
+          <h3>Model Confidence</h3>
+          <div class="metric-value">{{ (realtimeAnalytics.avg_confidence * 100) | number: '1.0-0' }}%</div>
+          <div class="metric-label">average accuracy</div>
+        </div>
+      </div>
+
+      <!-- Loading State -->
+      <div class="loading" *ngIf="isLoading">
+        Loading real-time data...
+      </div>
+    </section>
+
+    <!-- Recent Detections Section -->
+    <section class="section detections-section">
+      <h2>🎥 Recent Detections (Last 50)</h2>
+      <div class="detections-table">
+        <table>
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>People Count</th>
+              <th>Confidence</th>
+              <th>Level</th>
+              <th>Source</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let detection of recentDetections"
+                [class.high-congestion]="detection.people_count > 45">
+              <td>{{ formatTime(detection.timestamp) }}</td>
+              <td><strong>{{ detection.people_count }}</strong></td>
+              <td>{{ (detection.confidence * 100) | number: '1.0-0' }}%</td>
+              <td>
+                <span class="congestion-badge"
+                      [style.backgroundColor]="getCongestionColor(detection.congestion_level)">
+                  {{ detection.congestion_level }}
+                </span>
+              </td>
+              <td>{{ detection.source }}</td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="no-data" *ngIf="recentDetections.length === 0">
+          No detections yet. Make sure people_counter.py or mock_data_generator.py is running.
+        </div>
+      </div>
+    </section>
+
+    <!-- Alerts Section -->
+    <section class="section alerts-section">
+      <h2>🚨 Alerts & Events</h2>
+      <div class="alerts-list">
+        <div class="alert-item" *ngFor="let alert of alerts"
+             [style.borderLeftColor]="getSeverityColor(alert.severity)">
+          <div class="alert-header">
+            <span class="alert-type">{{ alert.alert_type | titlecase }}</span>
+            <span class="alert-severity" [style.color]="getSeverityColor(alert.severity)">
+              {{ alert.severity | uppercase }}
+            </span>
+            <span class="alert-time">{{ formatTime(alert.timestamp) }}</span>
+          </div>
+          <div class="alert-body">
+            <p>{{ alert.message }}</p>
+            <p class="alert-crowd">👥 Count: {{ alert.people_count }} people</p>
+            <p class="alert-insight" *ngIf="alert.ai_response">
+              💡 {{ alert.ai_response }}
+            </p>
+          </div>
+        </div>
+        <div class="no-data" *ngIf="alerts.length === 0">
+          No active alerts. System operating normally.
+        </div>
+      </div>
+    </section>
+
+    <!-- Historical Trends Section -->
+    <section class="section trends-section">
+      <h2>📈 Historical Trends (Last 7 Days)</h2>
+      <div class="trends-table">
+        <table>
+          <thead>
+            <tr>
+              <th>Hour</th>
+              <th>Avg Count</th>
+              <th>Peak</th>
+              <th>Min</th>
+              <th>Readings</th>
+              <th>Level</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let analytics of hourlyAnalytics">
+              <td>{{ formatTime(analytics.hour) }}</td>
+              <td>{{ analytics.average_people_count | number: '1.0-0' }}</td>
+              <td>{{ analytics.max_people_count }}</td>
+              <td>{{ analytics.min_people_count }}</td>
+              <td>{{ analytics.detection_count }}</td>
+              <td>
+                <span class="congestion-badge"
+                      [style.backgroundColor]="getCongestionColor(analytics.congestion_level)">
+                  {{ analytics.congestion_level }}
+                </span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="no-data" *ngIf="hourlyAnalytics.length === 0">
+          Historical data will appear after 1 hour of operation.
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <p>Retail AI Platform v1.0 | Real-time people counting and analytics</p>
+  </footer>
+</div>
